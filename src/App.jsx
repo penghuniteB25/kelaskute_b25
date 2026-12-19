@@ -29,7 +29,14 @@ export default function App() {
     const saved = localStorage.getItem('kas_admin_auth');
     return saved ? JSON.parse(saved) : null;
   });
-  const [role, setRole] = useState('umum');
+
+  const [role, setRole] = useState(() => {
+    const savedAuth = localStorage.getItem('kas_admin_auth');
+    const savedRole = localStorage.getItem('kas_admin_role');
+    if (savedRole) return savedRole;
+    return savedAuth ? 'admin' : 'umum';
+  });
+
   const [showLogin, setShowLogin] = useState(false);
   const [activeTab, setActiveTab] = useState('home');
   const [mingguBerjalan, setMingguBerjalan] = useState(DEFAULT_MINGGU);
@@ -38,12 +45,31 @@ export default function App() {
   const [loading, setLoading] = useState(true);
 
   const [pengumumanList, setPengumumanList] = useState([
-    { id: 'INFO-1', minggu: 10, judul: 'Deadline Laporan Praktikum', isi: 'Kumpulkan laporan praktikum Telekomunikasi hari Jumat pukul 15.00 WIB.', tanggal: '19/12/2026' },
-    { id: 'INFO-2', minggu: 9, judul: 'Jadwal Pengganti Kuliah', isi: 'Kuliah hari Selasa dipindah ke Lab Jaringan lantai 2.', tanggal: '12/12/2026' },
+    {
+      id: 'INFO-1',
+      minggu: 10,
+      judul: 'Deadline Laporan Praktikum',
+      isi: 'Kumpulkan laporan praktikum Telekomunikasi hari Jumat pukul 15.00 WIB.',
+      tanggal: '19/12/2026',
+    },
+    {
+      id: 'INFO-2',
+      minggu: 9,
+      judul: 'Jadwal Pengganti Kuliah',
+      isi: 'Kuliah hari Selasa dipindah ke Lab Jaringan lantai 2.',
+      tanggal: '12/12/2026',
+    },
   ]);
+
   const [pollingList, setPollingList] = useState([
-    { id_poll: 'POLL-1', pertanyaan: 'Desain PDL Kelas TE 2B pilih warna apa?', opsi: ['Navy Gelap', 'Abu-abu Misty', 'Hitam Elegan'], tanggal: '19/12/2026' },
+    {
+      id_poll: 'POLL-1',
+      pertanyaan: 'Desain PDL Kelas TE 2B pilih warna apa?',
+      opsi: ['Navy Gelap', 'Abu-abu Misty', 'Hitam Elegan'],
+      tanggal: '19/12/2026',
+    },
   ]);
+
   const [suara, setSuara] = useState([]);
 
   const loadData = async () => {
@@ -83,18 +109,29 @@ export default function App() {
     setLoading(false);
   };
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => {
+    loadData();
+  }, []);
 
   const today = () => new Date().toLocaleDateString('id-ID');
 
   const handleClickAdmin = () => {
-    if (role === 'admin') return setRole('umum');
-    if (adminAuth) setRole('admin');
-    else setShowLogin(true);
+    if (role === 'admin') {
+      setRole('umum');
+      localStorage.setItem('kas_admin_role', 'umum');
+      return;
+    }
+    if (adminAuth) {
+      setRole('admin');
+      localStorage.setItem('kas_admin_role', 'admin');
+    } else {
+      setShowLogin(true);
+    }
   };
 
   const handleLogout = () => {
     localStorage.removeItem('kas_admin_auth');
+    localStorage.removeItem('kas_admin_role');
     setAdminAuth(null);
     setRole('umum');
   };
@@ -104,7 +141,10 @@ export default function App() {
     if (num < 1) return;
     setMingguBerjalan(num);
     if (API_URL && adminAuth) {
-      await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'setMinggu', minggu: num, ...adminAuth }) });
+      await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'setMinggu', minggu: num, ...adminAuth }),
+      });
     }
   };
 
@@ -113,16 +153,24 @@ export default function App() {
     const tempItem = { id: 'INFO-' + Date.now(), minggu, judul, isi, tanggal };
     setPengumumanList((prev) => [tempItem, ...prev]);
     if (API_URL && adminAuth) {
-      await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'addPengumuman', minggu, judul, isi, tanggal, ...adminAuth }) });
+      await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'addPengumuman', minggu, judul, isi, tanggal, ...adminAuth }),
+      });
       loadData();
     }
   };
 
   const handleEditPengumuman = async ({ id, minggu, judul, isi }) => {
     const tanggal = today();
-    setPengumumanList((prev) => prev.map((p) => (p.id === id ? { ...p, minggu, judul, isi, tanggal } : p)));
+    setPengumumanList((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, minggu, judul, isi, tanggal } : p))
+    );
     if (API_URL && adminAuth) {
-      await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'editPengumuman', id, minggu, judul, isi, tanggal, ...adminAuth }) });
+      await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'editPengumuman', id, minggu, judul, isi, tanggal, ...adminAuth }),
+      });
     }
   };
 
@@ -131,7 +179,10 @@ export default function App() {
     const tempPoll = { id_poll: 'POLL-' + Date.now(), pertanyaan, opsi, tanggal };
     setPollingList((prev) => [tempPoll, ...prev]);
     if (API_URL && adminAuth) {
-      await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'addPolling', pertanyaan, opsi, tanggal, ...adminAuth }) });
+      await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'addPolling', pertanyaan, opsi, tanggal, ...adminAuth }),
+      });
       loadData();
     }
   };
@@ -140,15 +191,19 @@ export default function App() {
     const tanggal = today();
     setSuara((prev) => [...prev, { id_poll, tanggal, nama, nim, pilihan }]);
     if (API_URL) {
-      await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'vote', id_poll, tanggal, nama, nim, pilihan }) });
+      await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'vote', id_poll, tanggal, nama, nim, pilihan }),
+      });
     }
     alert('Terima kasih, suara kamu sudah tercatat!');
   };
 
   const handleSimpanKas = async ({ id_siswa, nominal, metode, kenaDenda }) => {
-    const minggu_cover = kenaDenda && nominal >= 10000
-      ? Math.floor((nominal - DENDA_TELAT) / TARIF_NORMAL)
-      : Math.floor(nominal / TARIF_NORMAL);
+    const minggu_cover =
+      kenaDenda && nominal >= 10000
+        ? Math.floor((nominal - DENDA_TELAT) / TARIF_NORMAL)
+        : Math.floor(nominal / TARIF_NORMAL);
     const denda = kenaDenda ? DENDA_TELAT : 0;
     const tanggal = today();
 
@@ -156,7 +211,13 @@ export default function App() {
       setDataSiswa((prev) =>
         prev.map((m) =>
           m.id === id_siswa
-            ? { ...m, mingguDibayar: m.mingguDibayar + minggu_cover, totalBayar: m.totalBayar + nominal, totalDenda: (m.totalDenda || 0) + denda, tanggalTerakhir: tanggal }
+            ? {
+                ...m,
+                mingguDibayar: m.mingguDibayar + minggu_cover,
+                totalBayar: m.totalBayar + nominal,
+                totalDenda: (m.totalDenda || 0) + denda,
+                tanggalTerakhir: tanggal,
+              }
             : m
         )
       );
@@ -166,7 +227,16 @@ export default function App() {
 
     await fetch(API_URL, {
       method: 'POST',
-      body: JSON.stringify({ action: 'tambahKas', id_siswa, nominal, minggu_cover, denda, metode, tanggal, ...adminAuth }),
+      body: JSON.stringify({
+        action: 'tambahKas',
+        id_siswa,
+        nominal,
+        minggu_cover,
+        denda,
+        metode,
+        tanggal,
+        ...adminAuth,
+      }),
     });
     alert('Data kas tersimpan ke Google Sheets!');
     loadData();
@@ -174,7 +244,10 @@ export default function App() {
 
   const stats = useMemo(() => {
     const totalMasuk = dataSiswa.reduce((a, m) => a + m.totalBayar, 0);
-    const totalTunggakan = dataSiswa.reduce((a, m) => a + Math.max(0, mingguBerjalan - m.mingguDibayar) * TARIF_NORMAL, 0);
+    const totalTunggakan = dataSiswa.reduce(
+      (a, m) => a + Math.max(0, mingguBerjalan - m.mingguDibayar) * TARIF_NORMAL,
+      0
+    );
     const jumlahNunggak = dataSiswa.filter((m) => m.mingguDibayar < mingguBerjalan).length;
     return { totalMasuk, totalTunggakan, jumlahNunggak };
   }, [dataSiswa, mingguBerjalan]);
@@ -184,44 +257,87 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col justify-between p-4 md:p-6 max-w-[1400px] mx-auto">
       <div className="space-y-6">
-        <Navbar role={role} onClickAdmin={handleClickAdmin} onLogout={handleLogout} activeTab={activeTab} setActiveTab={setActiveTab} />
+        <Navbar
+          role={role}
+          onClickAdmin={handleClickAdmin}
+          onLogout={handleLogout}
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+        />
 
         {showLogin && (
           <AdminLoginModal
             onClose={() => setShowLogin(false)}
-            onLoginSuccess={(auth) => { setAdminAuth(auth); setShowLogin(false); setRole('admin'); }}
+            onLoginSuccess={(auth) => {
+              setAdminAuth(auth);
+              setShowLogin(false);
+              setRole('admin');
+              localStorage.setItem('kas_admin_role', 'admin');
+            }}
           />
         )}
 
         {role === 'admin' && (
           <div className="bg-[#181829] text-white rounded-[24px] p-4 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="text-xs text-[#9b9aff] font-semibold uppercase tracking-wide">Kontrol Admin TE 2B</p>
+              <p className="text-xs text-[#9b9aff] font-semibold uppercase tracking-wide">
+                Kontrol Admin TE 2B
+              </p>
               <p className="text-sm">Atur minggu perkuliahan saat ini</p>
             </div>
             <div className="flex items-center gap-2">
-              <button onClick={() => handleUbahMinggu(mingguBerjalan - 1)} className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20">-</button>
-              <span className="px-4 py-1.5 bg-[#5E5CE6] rounded-full text-sm font-bold">Minggu ke-{mingguBerjalan}</span>
-              <button onClick={() => handleUbahMinggu(mingguBerjalan + 1)} className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20">+</button>
+              <button
+                onClick={() => handleUbahMinggu(mingguBerjalan - 1)}
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20"
+              >
+                -
+              </button>
+              <span className="px-4 py-1.5 bg-[#5E5CE6] rounded-full text-sm font-bold">
+                Minggu ke-{mingguBerjalan}
+              </span>
+              <button
+                onClick={() => handleUbahMinggu(mingguBerjalan + 1)}
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20"
+              >
+                +
+              </button>
             </div>
           </div>
         )}
 
         {activeTab === 'home' && (
-          <HomeSection pengumumanList={pengumumanList} mingguBerjalan={mingguBerjalan} onGoToTab={setActiveTab} />
+          <HomeSection
+            pengumumanList={pengumumanList}
+            mingguBerjalan={mingguBerjalan}
+            onGoToTab={setActiveTab}
+          />
         )}
 
-        {activeTab === 'kas' && (
-          loading ? <p className="text-center py-20 text-gray-400">Memuat data kas...</p> : (
+        {activeTab === 'kas' &&
+          (loading ? (
+            <p className="text-center py-20 text-gray-400">Memuat data kas...</p>
+          ) : (
             <>
               <StatCards stats={stats} pengeluaran={0} />
-              <StudentPanel list={dataSiswa} selected={selected} setSelectedId={setSelectedId} role={role} mingguBerjalan={mingguBerjalan} onSimpanKas={handleSimpanKas} />
+              <StudentPanel
+                list={dataSiswa}
+                selected={selected}
+                setSelectedId={setSelectedId}
+                role={role}
+                mingguBerjalan={mingguBerjalan}
+                onSimpanKas={handleSimpanKas}
+              />
             </>
-          )
-        )}
+          ))}
 
         {activeTab === 'polling' && (
-          <PollingSection pollingList={pollingList} suara={suara} role={role} onVote={handleVote} onAddPoll={handleAddPoll} />
+          <PollingSection
+            pollingList={pollingList}
+            suara={suara}
+            role={role}
+            onVote={handleVote}
+            onAddPoll={handleAddPoll}
+          />
         )}
 
         {activeTab === 'info' && (

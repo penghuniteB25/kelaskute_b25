@@ -2,17 +2,30 @@ import React from 'react';
 import { FolderOpen, Bell, Camera, ArrowUpRight, Radio } from 'lucide-react';
 import { DRIVE_MATERI_URL } from '../config';
 
+// Ganti URL foto di bawah jika sudah menaruh foto asli di folder public/ (misal '/foto1.jpg')
 const GALERI_KELAS = [
-  { judul: 'Praktikum Lab Telekomunikasi', img: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=600&q=80' },
-  { judul: 'Foto Bersama TE 2B', img: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=600&q=80' },
-  { judul: 'Diskusi Proyek Kelas', img: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&q=80' },
+  {
+    judul: 'Praktikum Lab Telekomunikasi',
+    img: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=600&q=80',
+  },
+  {
+    judul: 'Foto Bersama TE 2B',
+    img: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=600&q=80',
+  },
+  {
+    judul: 'Diskusi Proyek Kelas',
+    img: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&q=80',
+  },
 ];
 
 export default function HomeSection({ pengumumanList, mingguBerjalan, onGoToTab }) {
-  const infoMingguIni = pengumumanList.filter((p) => Number(p.minggu) === Number(mingguBerjalan));
+  const infoMingguIni = pengumumanList.filter(
+    (p) => Number(p.minggu) === Number(mingguBerjalan)
+  );
 
   return (
     <div className="space-y-6">
+      {/* HERO PERKENALAN KELAS */}
       <section className="bg-[#181829] text-white rounded-[32px] p-6 md:p-10 shadow-xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         <div className="lg:col-span-7 space-y-4">
           <span className="inline-flex items-center gap-2 bg-[#5E5CE6]/20 text-[#9b9aff] px-3.5 py-1.5 rounded-full text-xs font-semibold">
@@ -22,13 +35,24 @@ export default function HomeSection({ pengumumanList, mingguBerjalan, onGoToTab 
             Selamat Datang di Portal Resmi <span className="text-[#7c7aff]">Kelas TE 2B</span>
           </h2>
           <p className="text-sm text-gray-300 leading-relaxed max-w-xl">
-            Program Studi <strong>Teknik Telekomunikasi</strong>, Jurusan <strong>Teknik Elektro</strong>, Politeknik Negeri Semarang. Pusat transparansi kas, arsip materi perkuliahan, pengumuman mingguan, dan polling kelas untuk 21 mahasiswa TE 2B.
+            Program Studi <strong>Teknik Telekomunikasi</strong>, Jurusan{' '}
+            <strong>Teknik Elektro</strong>, Politeknik Negeri Semarang. Pusat transparansi kas,
+            arsip materi perkuliahan, pengumuman mingguan, dan polling kelas untuk 21 mahasiswa TE
+            2B.
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
-            <button onClick={() => onGoToTab('kas')} className="bg-[#5E5CE6] hover:bg-[#4d4bd1] text-white px-5 py-2.5 rounded-full text-sm font-semibold transition">
+            <button
+              onClick={() => onGoToTab('kas')}
+              className="bg-[#5E5CE6] hover:bg-[#4d4bd1] text-white px-5 py-2.5 rounded-full text-sm font-semibold transition"
+            >
               Cek Status Kas
             </button>
-            <a href={DRIVE_MATERI_URL} target="_blank" rel="noreferrer" className="bg-white/10 hover:bg-white/20 text-white px-5 py-2.5 rounded-full text-sm font-semibold flex items-center gap-2 transition">
+            <a
+              href={DRIVE_MATERI_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="bg-white/10 hover:bg-white/20 text-white px-5 py-2.5 rounded-full text-sm font-semibold flex items-center gap-2 transition"
+            >
               <FolderOpen size={16} /> Google Drive Materi <ArrowUpRight size={15} />
             </a>
           </div>
@@ -43,14 +67,16 @@ export default function HomeSection({ pengumumanList, mingguBerjalan, onGoToTab 
           </div>
 
           {infoMingguIni.length === 0 ? (
-            <p className="text-sm text-white/80 pt-1">Belum ada pengumuman untuk minggu ke-{mingguBerjalan}.</p>
+            <p className="text-sm text-white/80 pt-1">
+              Belum ada pengumuman untuk minggu ke-{mingguBerjalan}.
+            </p>
           ) : (
             <div className="space-y-2.5 max-h-40 overflow-y-auto pr-1">
               {infoMingguIni.map((p) => (
                 <div key={p.id} className="bg-white/10 rounded-xl p-3">
                   <div className="flex justify-between items-center gap-2">
                     <p className="font-bold text-xs">{p.judul}</p>
-                    <span className="text-[10px] text-white/70">{p.tanggal}</span>
+                    <span className="text-[10px] text-white/70 shrink-0">{p.tanggal}</span>
                   </div>
                   <p className="text-xs text-white/90 mt-1 line-clamp-2">{p.isi}</p>
                 </div>
@@ -58,26 +84,40 @@ export default function HomeSection({ pengumumanList, mingguBerjalan, onGoToTab 
             </div>
           )}
 
-          <button onClick={() => onGoToTab('info')} className="text-xs font-semibold underline underline-offset-4 text-white/90 hover:text-white pt-1 inline-block">
+          <button
+            onClick={() => onGoToTab('info')}
+            className="text-xs font-semibold underline underline-offset-4 text-white/90 hover:text-white pt-1 inline-block"
+          >
             Lihat semua riwayat pengumuman →
           </button>
         </div>
       </section>
 
+      {/* GALERI FOTO KELAS */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xl font-bold flex items-center gap-2">
-            <Camera size={20} className="text-[#5E5CE6]" /> Dokumentasi Kelas TE 2B
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+          <h3 className="text-lg sm:text-xl font-bold flex items-center gap-2">
+            <Camera size={20} className="text-[#5E5CE6] shrink-0" /> Dokumentasi Kelas TE 2B
           </h3>
           <span className="text-xs text-gray-400">21 Mahasiswa · Teknik Telekomunikasi</span>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-5">
           {GALERI_KELAS.map((item, idx) => (
-            <div key={idx} className="bg-white rounded-[24px] overflow-hidden shadow-sm border border-gray-100 group">
-              <div className="h-48 overflow-hidden bg-gray-100">
-                <img src={item.img} alt={item.judul} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+            <div
+              key={idx}
+              className="bg-white rounded-[24px] overflow-hidden shadow-sm border border-gray-100 group"
+            >
+              <div className="aspect-[4/3] w-full overflow-hidden bg-gray-100">
+                <img
+                  src={item.img}
+                  alt={item.judul}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
               </div>
-              <div className="p-4"><p className="font-semibold text-sm">{item.judul}</p></div>
+              <div className="p-4">
+                <p className="font-semibold text-sm leading-snug">{item.judul}</p>
+              </div>
             </div>
           ))}
         </div>
