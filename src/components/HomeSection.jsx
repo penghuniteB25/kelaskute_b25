@@ -5,9 +5,10 @@ import { DRIVE_MATERI_URL } from '../config';
 // Tambahkan foto sebanyak yang kamu mau (taruh filenya di folder public/)
 // Rasio 9:16 (portrait) atau 16:9 (landscape) akan terdeteksi otomatis!
 const GALERI_KELAS = [
-  { judul: 'Praktikum Lab Telekomunikasi', img: '/ecup_alvian.jpeg' },
-  { judul: 'Foto Bersama TE 2B', img: '/foto2.png' },
-  { judul: 'Diskusi Proyek Kelas', img: '/foto3.jpg' },
+  { judul: 'Komunikasi Data', img: '/foto_1.jpeg' },
+  { judul: 'Medan Elektromagnetik', img: '/foto_2.jpeg' },
+  { judul: 'Komunikasi Data', img: '/foto_3.jpeg' },
+  { judul: 'Rancangan Proyek Telekomunikasi', img: '/foto_4.jpeg' },
   // { judul: 'Makrab TE 2B', img: '/foto4.jpg' },
   // { judul: 'Kunjungan Industri', img: '/foto5.jpg' },
 ];
