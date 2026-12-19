@@ -5,9 +5,7 @@ export default function Navbar({ role, onClickAdmin, onLogout, activeTab, setAct
   return (
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex items-center gap-3 cursor-pointer" onClick={() => setActiveTab('home')}>
-        <div className="w-11 h-11 rounded-xl bg-[#5E5CE6]/10 border-2 border-dashed border-[#5E5CE6]/40 flex items-center justify-center text-[#5E5CE6] font-bold text-xs">
-          LOGO
-        </div>
+        <img src="/public/logokelas.jpg" alt="Logo TE 2B" className="w-11 h-11 rounded-xl object-contain" />
         <div>
           <h1 className="font-bold text-lg tracking-tight leading-none">TE 2B POLINES</h1>
           <p className="text-xs text-gray-400 mt-1">Teknik Telekomunikasi</p>

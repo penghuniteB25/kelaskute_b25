@@ -1,27 +1,56 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { FolderOpen, Bell, Camera, ArrowUpRight, Radio } from 'lucide-react';
 import { DRIVE_MATERI_URL } from '../config';
 
-// Ganti URL foto di bawah jika sudah menaruh foto asli di folder public/ (misal '/foto1.jpg')
+// Tambahkan foto sebanyak yang kamu mau (taruh filenya di folder public/)
+// Rasio 9:16 (portrait) atau 16:9 (landscape) akan terdeteksi otomatis!
 const GALERI_KELAS = [
-  {
-    judul: 'Praktikum Lab Telekomunikasi',
-    img: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=600&q=80',
-  },
-  {
-    judul: 'Foto Bersama TE 2B',
-    img: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=600&q=80',
-  },
-  {
-    judul: 'Diskusi Proyek Kelas',
-    img: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&q=80',
-  },
+  { judul: 'Praktikum Lab Telekomunikasi', img: '/public/ecup_alvian.jpeg' },
+  { judul: 'Foto Bersama TE 2B', img: '/public/foto2.png' },
+  { judul: 'Diskusi Proyek Kelas', img: '/foto3.jpg' },
+  // { judul: 'Makrab TE 2B', img: '/foto4.jpg' },
+  // { judul: 'Kunjungan Industri', img: '/foto5.jpg' },
 ];
+
+function KartuFoto({ item }) {
+  // Default landscape (16:9), otomatis berubah ke portrait (9:16) saat gambar selesai dimuat
+  const [isPortrait, setIsPortrait] = useState(false);
+
+  const handleLoad = (e) => {
+    const { naturalWidth, naturalHeight } = e.target;
+    if (naturalHeight > naturalWidth) {
+      setIsPortrait(true);
+    } else {
+      setIsPortrait(false);
+    }
+  };
+
+  return (
+    <div
+      className={`relative shrink-0 h-[240px] sm:h-[300px] rounded-[24px] overflow-hidden bg-[#181829] shadow-md ${
+        isPortrait ? 'aspect-[9/16]' : 'aspect-[16/9]'
+      }`}
+    >
+      <img
+        src={item.img}
+        alt={item.judul}
+        onLoad={handleLoad}
+        className="w-full h-full object-cover"
+      />
+      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-3.5 sm:p-4">
+        <p className="text-white font-semibold text-xs sm:text-sm truncate">{item.judul}</p>
+      </div>
+    </div>
+  );
+}
 
 export default function HomeSection({ pengumumanList, mingguBerjalan, onGoToTab }) {
   const infoMingguIni = pengumumanList.filter(
     (p) => Number(p.minggu) === Number(mingguBerjalan)
   );
+
+  // Gandakan array agar animasi berjalan menyambung tanpa putus (infinite loop)
+  const loopFotos = [...GALERI_KELAS, ...GALERI_KELAS];
 
   return (
     <div className="space-y-6">
@@ -93,33 +122,23 @@ export default function HomeSection({ pengumumanList, mingguBerjalan, onGoToTab 
         </div>
       </section>
 
-      {/* GALERI FOTO KELAS */}
+      {/* GALERI FOTO KELAS (AUTO-FIT 9:16 & 16:9, BERJALAN KANAN KE KIRI) */}
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
           <h3 className="text-lg sm:text-xl font-bold flex items-center gap-2">
             <Camera size={20} className="text-[#5E5CE6] shrink-0" /> Dokumentasi Kelas TE 2B
           </h3>
-          <span className="text-xs text-gray-400">21 Mahasiswa · Teknik Telekomunikasi</span>
+          <span className="text-xs text-gray-400">
+            {GALERI_KELAS.length} Foto · Arahkan kursor untuk jeda
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-5">
-          {GALERI_KELAS.map((item, idx) => (
-            <div
-              key={idx}
-              className="bg-white rounded-[24px] overflow-hidden shadow-sm border border-gray-100 group"
-            >
-              <div className="aspect-[4/3] w-full overflow-hidden bg-gray-100">
-                <img
-                  src={item.img}
-                  alt={item.judul}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-              </div>
-              <div className="p-4">
-                <p className="font-semibold text-sm leading-snug">{item.judul}</p>
-              </div>
-            </div>
-          ))}
+        <div className="relative overflow-hidden rounded-[28px] py-2">
+          <div className="animate-marquee-kiri gap-4 pr-4">
+            {loopFotos.map((item, idx) => (
+              <KartuFoto key={idx} item={item} />
+            ))}
+          </div>
         </div>
       </section>
     </div>

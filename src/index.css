@@ -5,3 +5,23 @@ body {
   color: #181829;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
+
+@keyframes marquee-kiri {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee-kiri {
+  display: flex;
+  width: max-content;
+  animation: marquee-kiri 30s linear infinite;
+}
+
+/* Otomatis jeda saat kursor diarahkan ke foto */
+.animate-marquee-kiri:hover {
+  animation-play-state: paused;
+}

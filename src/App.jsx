@@ -9,25 +9,14 @@ import AdminLoginModal from './components/AdminLoginModal';
 import Footer from './components/Footer';
 import { API_URL, MINGGU_BERJALAN as DEFAULT_MINGGU, TARIF_NORMAL, DENDA_TELAT } from './config';
 
-const DUMMY_SISWA = Array.from({ length: 21 }, (_, i) => {
-  const num = i + 1;
-  const mingguDibayar = num % 5 === 0 ? 12 : num % 3 === 0 ? 8 : 10;
-  const dendaCount = num % 3 === 0 ? 1 : 0;
-  return {
-    id: `MHS-${String(num).padStart(2, '0')}`,
-    nama: `Mahasiswa ${num}`,
-    nim: `3.33.24.1.${String(num).padStart(2, '0')}`,
-    mingguDibayar,
-    totalBayar: mingguDibayar * TARIF_NORMAL + dendaCount * DENDA_TELAT,
-    totalDenda: dendaCount * DENDA_TELAT,
-    tanggalTerakhir: num % 3 === 0 ? '05/12/2026' : '18/12/2026',
-  };
-});
-
 export default function App() {
   const [adminAuth, setAdminAuth] = useState(() => {
     const saved = localStorage.getItem('kas_admin_auth');
-    return saved ? JSON.parse(saved) : null;
+    try {
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
   });
 
   const [role, setRole] = useState(() => {
@@ -43,68 +32,54 @@ export default function App() {
   const [dataSiswa, setDataSiswa] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const [pengumumanList, setPengumumanList] = useState([
-    {
-      id: 'INFO-1',
-      minggu: 10,
-      judul: 'Deadline Laporan Praktikum',
-      isi: 'Kumpulkan laporan praktikum Telekomunikasi hari Jumat pukul 15.00 WIB.',
-      tanggal: '19/12/2026',
-    },
-    {
-      id: 'INFO-2',
-      minggu: 9,
-      judul: 'Jadwal Pengganti Kuliah',
-      isi: 'Kuliah hari Selasa dipindah ke Lab Jaringan lantai 2.',
-      tanggal: '12/12/2026',
-    },
-  ]);
-
-  const [pollingList, setPollingList] = useState([
-    {
-      id_poll: 'POLL-1',
-      pertanyaan: 'Desain PDL Kelas TE 2B pilih warna apa?',
-      opsi: ['Navy Gelap', 'Abu-abu Misty', 'Hitam Elegan'],
-      tanggal: '19/12/2026',
-    },
-  ]);
-
+  const [pengumumanList, setPengumumanList] = useState([]);
+  const [pollingList, setPollingList] = useState([]);
   const [suara, setSuara] = useState([]);
 
   const loadData = async () => {
     setLoading(true);
+    setErrorMsg('');
+
     if (!API_URL) {
-      setDataSiswa(DUMMY_SISWA);
-      if (!selectedId) setSelectedId(DUMMY_SISWA[0].id);
+      setErrorMsg('API_URL di src/config.js masih kosong. Isi dengan URL /exec Google Apps Script.');
+      setDataSiswa([]);
       setLoading(false);
       return;
     }
 
     try {
       const res = await fetch(API_URL);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (data.mingguBerjalan) setMingguBerjalan(data.mingguBerjalan);
-      if (data.pengumumanList) setPengumumanList(data.pengumumanList);
-      if (data.pollingList) setPollingList(data.pollingList);
-      if (data.suara) setSuara(data.suara);
 
-      const merged = data.siswa.map((s) => {
-        const trxs = data.transaksi.filter((t) => t.id_siswa === s.id);
+      if (data.mingguBerjalan) setMingguBerjalan(Number(data.mingguBerjalan));
+      if (Array.isArray(data.pengumumanList)) setPengumumanList(data.pengumumanList);
+      if (Array.isArray(data.pollingList)) setPollingList(data.pollingList);
+      if (Array.isArray(data.suara)) setSuara(data.suara);
+
+      const siswaList = Array.isArray(data.siswa) ? data.siswa : [];
+      const transaksiList = Array.isArray(data.transaksi) ? data.transaksi : [];
+
+      const merged = siswaList.map((s) => {
+        const trxs = transaksiList.filter((t) => String(t.id_siswa) === String(s.id));
         const lastTrx = trxs[trxs.length - 1];
         return {
           ...s,
-          mingguDibayar: trxs.reduce((a, b) => a + b.minggu_cover, 0),
-          totalBayar: trxs.reduce((a, b) => a + b.nominal, 0),
-          totalDenda: trxs.reduce((a, b) => a + b.denda, 0),
+          mingguDibayar: trxs.reduce((a, b) => a + (Number(b.minggu_cover) || 0), 0),
+          totalBayar: trxs.reduce((a, b) => a + (Number(b.nominal) || 0), 0),
+          totalDenda: trxs.reduce((a, b) => a + (Number(b.denda) || 0), 0),
           tanggalTerakhir: lastTrx ? lastTrx.tanggal : null,
         };
       });
+
       setDataSiswa(merged);
       if (merged.length > 0 && !selectedId) setSelectedId(merged[0].id);
-    } catch {
-      setDataSiswa(DUMMY_SISWA);
-      setSelectedId(DUMMY_SISWA[0].id);
+    } catch (err) {
+      console.error('Gagal mengambil data dari Google Sheets:', err);
+      setErrorMsg('Gagal terhubung ke Google Sheets. Cek API_URL & pastikan deployment Apps Script disetel ke Anyone.');
+      setDataSiswa([]);
     }
     setLoading(false);
   };
@@ -150,7 +125,8 @@ export default function App() {
 
   const handleAddPengumuman = async ({ minggu, judul, isi }) => {
     const tanggal = today();
-    const tempItem = { id: 'INFO-' + Date.now(), minggu, judul, isi, tanggal };
+    const labelAdmin = adminAuth ? `${adminAuth.nama} (${adminAuth.jabatan})` : '';
+    const tempItem = { id: 'INFO-' + Date.now(), minggu, judul, isi, tanggal, admin: labelAdmin };
     setPengumumanList((prev) => [tempItem, ...prev]);
     if (API_URL && adminAuth) {
       await fetch(API_URL, {
@@ -163,8 +139,9 @@ export default function App() {
 
   const handleEditPengumuman = async ({ id, minggu, judul, isi }) => {
     const tanggal = today();
+    const labelAdmin = adminAuth ? `Diedit: ${adminAuth.nama} (${adminAuth.jabatan})` : '';
     setPengumumanList((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, minggu, judul, isi, tanggal } : p))
+      prev.map((p) => (p.id === id ? { ...p, minggu, judul, isi, tanggal, admin: labelAdmin } : p))
     );
     if (API_URL && adminAuth) {
       await fetch(API_URL, {
@@ -176,7 +153,8 @@ export default function App() {
 
   const handleAddPoll = async ({ pertanyaan, opsi }) => {
     const tanggal = today();
-    const tempPoll = { id_poll: 'POLL-' + Date.now(), pertanyaan, opsi, tanggal };
+    const labelAdmin = adminAuth ? `${adminAuth.nama} (${adminAuth.jabatan})` : '';
+    const tempPoll = { id_poll: 'POLL-' + Date.now(), pertanyaan, opsi, tanggal, admin: labelAdmin };
     setPollingList((prev) => [tempPoll, ...prev]);
     if (API_URL && adminAuth) {
       await fetch(API_URL, {
@@ -200,28 +178,16 @@ export default function App() {
   };
 
   const handleSimpanKas = async ({ id_siswa, nominal, metode, kenaDenda }) => {
+    const nominalNum = Number(nominal) || 0;
     const minggu_cover =
-      kenaDenda && nominal >= 10000
-        ? Math.floor((nominal - DENDA_TELAT) / TARIF_NORMAL)
-        : Math.floor(nominal / TARIF_NORMAL);
+      kenaDenda && nominalNum >= 10000
+        ? Math.floor((nominalNum - DENDA_TELAT) / TARIF_NORMAL)
+        : Math.floor(nominalNum / TARIF_NORMAL);
     const denda = kenaDenda ? DENDA_TELAT : 0;
     const tanggal = today();
 
     if (!API_URL) {
-      setDataSiswa((prev) =>
-        prev.map((m) =>
-          m.id === id_siswa
-            ? {
-                ...m,
-                mingguDibayar: m.mingguDibayar + minggu_cover,
-                totalBayar: m.totalBayar + nominal,
-                totalDenda: (m.totalDenda || 0) + denda,
-                tanggalTerakhir: tanggal,
-              }
-            : m
-        )
-      );
-      alert(`[Mode Dummy] Tersimpan Rp${nominal.toLocaleString('id-ID')}`);
+      alert('API_URL belum diatur di src/config.js!');
       return;
     }
 
@@ -230,7 +196,7 @@ export default function App() {
       body: JSON.stringify({
         action: 'tambahKas',
         id_siswa,
-        nominal,
+        nominal: nominalNum,
         minggu_cover,
         denda,
         metode,
@@ -243,13 +209,16 @@ export default function App() {
   };
 
   const stats = useMemo(() => {
-    const totalMasuk = dataSiswa.reduce((a, m) => a + m.totalBayar, 0);
+    const totalMasuk = dataSiswa.reduce((a, m) => a + (Number(m.totalBayar) || 0), 0);
     const totalTunggakan = dataSiswa.reduce(
-      (a, m) => a + Math.max(0, mingguBerjalan - m.mingguDibayar) * TARIF_NORMAL,
+      (a, m) => a + Math.max(0, mingguBerjalan - (Number(m.mingguDibayar) || 0)) * TARIF_NORMAL,
       0
     );
-    const jumlahNunggak = dataSiswa.filter((m) => m.mingguDibayar < mingguBerjalan).length;
-    return { totalMasuk, totalTunggakan, jumlahNunggak };
+    const jumlahNunggak = dataSiswa.filter(
+      (m) => (Number(m.mingguDibayar) || 0) < mingguBerjalan
+    ).length;
+    const jumlahLunas = dataSiswa.length - jumlahNunggak;
+    return { totalMasuk, totalTunggakan, jumlahNunggak, jumlahLunas, totalSiswa: dataSiswa.length };
   }, [dataSiswa, mingguBerjalan]);
 
   const selected = dataSiswa.find((m) => m.id === selectedId) || dataSiswa[0];
@@ -277,11 +246,17 @@ export default function App() {
           />
         )}
 
+        {errorMsg && (
+          <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-2xl p-4">
+            {errorMsg}
+          </div>
+        )}
+
         {role === 'admin' && (
           <div className="bg-[#181829] text-white rounded-[24px] p-4 flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-xs text-[#9b9aff] font-semibold uppercase tracking-wide">
-                Kontrol Admin TE 2B
+                Mode Admin · {adminAuth?.nama || 'Admin'} ({adminAuth?.jabatan || 'Pengurus'})
               </p>
               <p className="text-sm">Atur minggu perkuliahan saat ini</p>
             </div>
@@ -319,14 +294,20 @@ export default function App() {
           ) : (
             <>
               <StatCards stats={stats} pengeluaran={0} />
-              <StudentPanel
-                list={dataSiswa}
-                selected={selected}
-                setSelectedId={setSelectedId}
-                role={role}
-                mingguBerjalan={mingguBerjalan}
-                onSimpanKas={handleSimpanKas}
-              />
+              {dataSiswa.length === 0 ? (
+                <div className="bg-white rounded-[28px] p-10 text-center text-gray-400 text-sm border border-gray-100">
+                  Data siswa di Google Sheets masih kosong.
+                </div>
+              ) : (
+                <StudentPanel
+                  list={dataSiswa}
+                  selected={selected}
+                  setSelectedId={setSelectedId}
+                  role={role}
+                  mingguBerjalan={mingguBerjalan}
+                  onSimpanKas={handleSimpanKas}
+                />
+              )}
             </>
           ))}
 
