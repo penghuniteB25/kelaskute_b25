@@ -1,57 +1,224 @@
-import React, { useState } from 'react';
-import { FolderOpen, Bell, Camera, ArrowUpRight, Radio } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { FolderOpen, Bell, Camera, ArrowUpRight, Radio, X, ImageIcon } from 'lucide-react';
 import { DRIVE_MATERI_URL } from '../config';
 
-// Tambahkan foto sebanyak yang kamu mau (taruh filenya di folder public/)
-// Rasio 9:16 (portrait) atau 16:9 (landscape) akan terdeteksi otomatis!
+// Tambah/ganti foto sebanyak yang kamu mau di sini.
+// Untuk foto lokal, taruh di folder public/dokumentasi/ lalu tulis img: '/dokumentasi/namafile.jpg'
 const GALERI_KELAS = [
-  { judul: 'Komunikasi Data', img: '/foto_1.jpeg' },
-  { judul: 'Medan Elektromagnetik', img: '/foto_2.jpeg' },
-  { judul: 'Komunikasi Data', img: '/foto_3.jpeg' },
-  { judul: 'Rancangan Proyek Telekomunikasi', img: '/foto_4.jpeg' },
-  // { judul: 'Makrab TE 2B', img: '/foto4.jpg' },
-  // { judul: 'Kunjungan Industri', img: '/foto5.jpg' },
+  { judul: 'Komunikasi Data', img: 'foto_1.jpeg',},
+  { judul: 'Medan Elektromagnetik', img: 'foto_2.jpeg',},
+  { judul: 'Komunikasi Data', img: 'foto_3.jpeg',},
+  { judul: 'Rancangan Proyek Telekomunikasi', img: 'foto_4.jpeg',},
+ // { judul: 'Praktikum Lab Telekomunikasi', img: 'ecup_affan.jpeg',},
 ];
 
-function KartuFoto({ item }) {
-  // Default landscape (16:9), otomatis berubah ke portrait (9:16) saat gambar selesai dimuat
-  const [isPortrait, setIsPortrait] = useState(false);
+// Kecepatan gerak otomatis (pixel/detik) — makin besar makin cepat
+const SPEED_PX_PER_SEC = 45;
 
-  const handleLoad = (e) => {
-    const { naturalWidth, naturalHeight } = e.target;
-    if (naturalHeight > naturalWidth) {
-      setIsPortrait(true);
-    } else {
-      setIsPortrait(false);
-    }
-  };
-
-  return (
-    <div
-      className={`relative shrink-0 h-[240px] sm:h-[300px] rounded-[24px] overflow-hidden bg-[#181829] shadow-md ${
-        isPortrait ? 'aspect-[9/16]' : 'aspect-[16/9]'
-      }`}
-    >
-      <img
-        src={item.img}
-        alt={item.judul}
-        onLoad={handleLoad}
-        className="w-full h-full object-cover"
-      />
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-3.5 sm:p-4">
-        <p className="text-white font-semibold text-xs sm:text-sm truncate">{item.judul}</p>
-      </div>
-    </div>
-  );
+function wrapPos(pos, loopWidth) {
+  if (loopWidth <= 0) return 0;
+  return ((pos % loopWidth) + loopWidth) % loopWidth;
 }
 
-export default function HomeSection({ pengumumanList, mingguBerjalan, onGoToTab }) {
+export default function HomeSection({ pengumumanList = [], mingguBerjalan, onGoToTab }) {
   const infoMingguIni = pengumumanList.filter(
     (p) => Number(p.minggu) === Number(mingguBerjalan)
   );
 
-  // Gandakan array agar animasi berjalan menyambung tanpa putus (infinite loop)
-  const loopFotos = [...GALERI_KELAS, ...GALERI_KELAS];
+  const scrollRef = useRef(null);
+  const groupRef = useRef(null);
+  const posRef = useRef(0);
+  const isDraggingRef = useRef(false);
+  const pointerIdRef = useRef(null);
+  const isHoveredRef = useRef(false);
+  const pauseUntilRef = useRef(0);
+  const startXRef = useRef(0);
+  const startPosRef = useRef(0);
+  const dragMovedRef = useRef(0);
+
+  const [ratios, setRatios] = useState({}); // { [imgSrc]: '16:9' | '9:16' }
+  const [errors, setErrors] = useState({}); // { [imgSrc]: true }
+  const [isGrabbing, setIsGrabbing] = useState(false);
+  const [selectedPhoto, setSelectedPhoto] = useState(null);
+
+  // Gandakan jika jumlah foto masih sedikit agar jalur loop selalu penuh di layar lebar
+  const displayGaleri = useMemo(() => {
+    if (GALERI_KELAS.length === 0) return [];
+    let base = [...GALERI_KELAS];
+    while (base.length < 8) {
+      base = [...base, ...GALERI_KELAS];
+    }
+    return base;
+  }, []);
+
+  const detectRatio = (src, img) => {
+    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+    const orientation = img.naturalWidth >= img.naturalHeight ? '16:9' : '9:16';
+    setRatios((prev) => (prev[src] === orientation ? prev : { ...prev, [src]: orientation }));
+  };
+
+  // Deteksi foto yang sudah tersimpan di cache browser saat pertama tampil
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const imgs = container.querySelectorAll('img[data-src]');
+    imgs.forEach((img) => {
+      if (img.complete && img.naturalWidth > 0) {
+        detectRatio(img.dataset.src, img);
+      }
+    });
+  }, [displayGaleri.length]);
+
+  // Animasi jalan otomatis kanan -> kiri
+  useEffect(() => {
+    let rafId;
+    let lastTime = performance.now();
+
+    const tick = (now) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      const container = scrollRef.current;
+      const group = groupRef.current;
+
+      if (
+        container &&
+        group &&
+        !isDraggingRef.current &&
+        !isHoveredRef.current &&
+        !selectedPhoto &&
+        now >= pauseUntilRef.current
+      ) {
+        const loopWidth = group.offsetWidth;
+        if (loopWidth > 0) {
+          posRef.current = wrapPos(posRef.current + SPEED_PX_PER_SEC * dt, loopWidth);
+          container.scrollLeft = posRef.current;
+        }
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [selectedPhoto, displayGaleri.length]);
+
+  // Drag manual (mouse & swipe sentuh)
+  useEffect(() => {
+    const handlePointerMove = (e) => {
+      if (!isDraggingRef.current || e.pointerId !== pointerIdRef.current) return;
+      const container = scrollRef.current;
+      const group = groupRef.current;
+      if (!container || !group) return;
+
+      const deltaX = e.clientX - startXRef.current;
+      dragMovedRef.current = Math.max(dragMovedRef.current, Math.abs(deltaX));
+
+      const loopWidth = group.offsetWidth;
+      if (loopWidth > 0) {
+        posRef.current = wrapPos(startPosRef.current - deltaX, loopWidth);
+        container.scrollLeft = posRef.current;
+      }
+    };
+
+    const handlePointerUp = (e) => {
+      if (!isDraggingRef.current || e.pointerId !== pointerIdRef.current) return;
+      isDraggingRef.current = false;
+      pointerIdRef.current = null;
+      pauseUntilRef.current = performance.now() + 500;
+      setIsGrabbing(false);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+    };
+  }, []);
+
+  // Tutup lightbox pakai tombol Escape
+  useEffect(() => {
+    if (!selectedPhoto) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setSelectedPhoto(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedPhoto]);
+
+  const handlePointerDown = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    isDraggingRef.current = true;
+    pointerIdRef.current = e.pointerId;
+    setIsGrabbing(true);
+    startXRef.current = e.clientX;
+    startPosRef.current = posRef.current;
+    dragMovedRef.current = 0;
+  };
+
+  // Support geser horizontal via trackpad atau Shift + Scroll
+  const handleWheel = (e) => {
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) {
+      const delta = Math.abs(e.deltaX) > 0 ? e.deltaX : e.deltaY;
+      const container = scrollRef.current;
+      const group = groupRef.current;
+      if (container && group && group.offsetWidth > 0) {
+        posRef.current = wrapPos(posRef.current + delta, group.offsetWidth);
+        container.scrollLeft = posRef.current;
+        pauseUntilRef.current = performance.now() + 800;
+      }
+    }
+  };
+
+  const renderCard = (item, prefix, idx) => {
+    const isPortrait = ratios[item.img] === '9:16';
+    const isError = Boolean(errors[item.img]);
+
+    return (
+      <div
+        key={`${prefix}-${idx}`}
+        onClick={() => {
+          if (dragMovedRef.current < 6 && !isError) {
+            setSelectedPhoto(item);
+          }
+        }}
+        className={`relative shrink-0 h-[220px] sm:h-[260px] md:h-[280px] ${
+          isPortrait ? 'aspect-[9/16]' : 'aspect-video'
+        } rounded-[24px] overflow-hidden bg-[#181829] shadow-sm border border-gray-200/70 group transition-[aspect-ratio] duration-300`}
+      >
+        {isError ? (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-gray-400 px-3 text-center">
+            <ImageIcon size={24} />
+            <span className="text-[11px] break-all">{item.img}</span>
+          </div>
+        ) : (
+          <img
+            src={item.img}
+            data-src={item.img}
+            alt={item.judul || 'Dokumentasi TE 2B'}
+            draggable={false}
+            onLoad={(e) => detectRatio(item.img, e.currentTarget)}
+            onError={() =>
+              setErrors((prev) => (prev[item.img] ? prev : { ...prev, [item.img]: true }))
+            }
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+        )}
+
+        {item.judul && !isError && (
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-4 py-3 pointer-events-none">
+            <p className="font-semibold text-xs sm:text-sm text-white truncate">
+              {item.judul}
+            </p>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -123,25 +290,80 @@ export default function HomeSection({ pengumumanList, mingguBerjalan, onGoToTab 
         </div>
       </section>
 
-      {/* GALERI FOTO KELAS (AUTO-FIT 9:16 & 16:9, BERJALAN KANAN KE KIRI) */}
+      {/* GALERI FOTO KELAS (AUTO-SCROLL KANAN KE KIRI + DRAG MANUAL + AUTO 16:9 / 9:16) */}
       <section className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h3 className="text-lg sm:text-xl font-bold flex items-center gap-2">
             <Camera size={20} className="text-[#5E5CE6] shrink-0" /> Dokumentasi Kelas TE 2B
           </h3>
-          <span className="text-xs text-gray-400">
-            {GALERI_KELAS.length} Foto · Arahkan kursor untuk jeda
+          <span className="text-[11px] font-medium text-gray-500 bg-white border border-gray-200 px-3 py-1 rounded-full self-start sm:self-auto">
+            Geser manual · Klik foto untuk perbesar
           </span>
         </div>
 
-        <div className="relative overflow-hidden rounded-[28px] py-2">
-          <div className="animate-marquee-kiri gap-4 pr-4">
-            {loopFotos.map((item, idx) => (
-              <KartuFoto key={idx} item={item} />
-            ))}
+        <div className="relative">
+          {/* Gradasi halus sisi kiri dan kanan */}
+          <div className="hidden sm:block pointer-events-none absolute inset-y-0 left-0 w-10 z-10 bg-gradient-to-r from-[#f5f6fa] to-transparent" />
+          <div className="hidden sm:block pointer-events-none absolute inset-y-0 right-0 w-10 z-10 bg-gradient-to-l from-[#f5f6fa] to-transparent" />
+
+          <div
+            ref={scrollRef}
+            onPointerDown={handlePointerDown}
+            onWheel={handleWheel}
+            onPointerEnter={(e) => {
+              if (e.pointerType === 'mouse') isHoveredRef.current = true;
+            }}
+            onPointerLeave={(e) => {
+              if (e.pointerType === 'mouse') isHoveredRef.current = false;
+            }}
+            className={`overflow-hidden select-none touch-pan-y overscroll-x-contain py-1 ${
+              isGrabbing ? 'cursor-grabbing' : 'cursor-grab'
+            }`}
+          >
+            <div className="flex w-max">
+              <div ref={groupRef} className="flex shrink-0 items-center gap-4 pr-4">
+                {displayGaleri.map((item, idx) => renderCard(item, 'a', idx))}
+              </div>
+              <div aria-hidden="true" className="flex shrink-0 items-center gap-4 pr-4">
+                {displayGaleri.map((item, idx) => renderCard(item, 'b', idx))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
+
+      {/* MODAL PREVIEW FOTO PENUH */}
+      {selectedPhoto && (
+        <div
+          onClick={() => setSelectedPhoto(null)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <button
+            type="button"
+            onClick={() => setSelectedPhoto(null)}
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition"
+            aria-label="Tutup preview"
+          >
+            <X size={20} />
+          </button>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-[92vw] max-h-[88vh] flex flex-col items-center gap-3"
+          >
+            <img
+              src={selectedPhoto.img}
+              alt={selectedPhoto.judul || 'Dokumentasi TE 2B'}
+              className="max-w-full max-h-[80vh] object-contain rounded-2xl shadow-2xl"
+            />
+            {selectedPhoto.judul && (
+              <p className="text-white/90 text-sm font-medium text-center">
+                {selectedPhoto.judul}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
